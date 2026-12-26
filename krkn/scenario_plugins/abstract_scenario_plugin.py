@@ -141,7 +141,9 @@ class AbstractScenarioPlugin(ABC):
 
             if return_value == 0:
                 cleanup_rollback_version_files(
-                    run_uuid, scenario_telemetry.scenario_type
+                    run_uuid,
+                    scenario_telemetry.scenario_type,
+                    self.rollback_handler.version_files,
                 )
             else:
                 try:

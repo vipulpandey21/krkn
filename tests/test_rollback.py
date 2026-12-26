@@ -413,6 +413,7 @@ class TestRollbackAbstractScenarioPlugin:
         # Create a test scenario plugin
         class TestScenarioPlugin(AbstractScenarioPlugin):
             def run(self, run_uuid: str, scenario: str, lib_telemetry, scenario_telemetry):
+                self.rollback_handler.version_files = list(mock_version_files)
                 return 1 if scenario_should_fail else 0
 
             def get_scenario_types(self) -> list[str]:

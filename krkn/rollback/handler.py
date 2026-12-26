@@ -193,17 +193,25 @@ def execute_rollback_version_files(
     if failures:
         raise RollbackError("Rollback did not complete for every version file", failures)
 
-def cleanup_rollback_version_files(run_uuid: str, scenario_type: str):
+def cleanup_rollback_version_files(
+    run_uuid: str, scenario_type: str, owned_files: list[str]
+):
     """
     Cleanup rollback version files for the given run_uuid and scenario_type.
     This function is called to remove the rollback version files after successful scenario execution in run_scenarios.
     
     :param run_uuid: Unique identifier for the run.
     :param scenario_type: Type of the scenario being rolled back.
+    :param owned_files: Version files written by the scenario that succeeded. Any other
+        file belongs to a rollback that is still pending and must be kept.
     """
 
     # Get the rollback versions directory
-    version_files = RollbackConfig.search_rollback_version_files(run_uuid, scenario_type)
+    version_files = [
+        version_file
+        for version_file in RollbackConfig.search_rollback_version_files(run_uuid, scenario_type)
+        if version_file in owned_files
+    ]
     if not version_files:
         logger.debug(f"Skip cleanup for run_uuid={run_uuid}, scenario_type={scenario_type or '*'}")
         return
@@ -229,6 +237,8 @@ class RollbackHandler:
         self.rollback_context: RollbackContext | None = (
             None  # will be set when `set_context` is called
         )
+        # version files written since the last `set_context`
+        self.version_files: list[str] = []
 
     def set_context(self, run_uuid: str):
         """
@@ -236,6 +246,7 @@ class RollbackHandler:
         :param run_uuid: Unique identifier for the run.
         """
         self.rollback_context = RollbackContext(run_uuid)
+        self.version_files = []
         logger.info(
             f"Set rollback_context: {self.rollback_context} for scenario_type: {self.scenario_type} RollbackHandler"
         )
@@ -274,6 +285,7 @@ class RollbackHandler:
             version_file = self.serializer.serialize_callable(
                 callable, rollback_content, version
             )
+            self.version_files.append(version_file)
             logger.info(f"Rollback callable serialized to {version_file}")
             return True
         except Exception as e:
